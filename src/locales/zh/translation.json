@@ -55,6 +55,7 @@
     "send": "发送",
     "charCount": "{{current}} / {{max}}",
     "charLimitExceeded": "消息超出 {{max}} 字符限制",
+    "sendError": "发送消息失败。",
     "loadMore": "加载更早的消息"
   },
   "typing": {

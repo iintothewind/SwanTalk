@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useChatContext } from '../contexts/ChatContext';
 import { useTyping } from '../hooks/useTyping';
 import { APP_CONFIG } from '../config';
+import { notifyFirestoreError } from '../lib/notifications';
 
 export function MessageInput() {
   const { t } = useTranslation();
@@ -80,7 +81,8 @@ export function MessageInput() {
         },
       });
     } catch (err) {
-      console.error('Failed to send message', err);
+      notifyFirestoreError('send message', err);
+      setError(t('chat.sendError'));
       // Remove the optimistic message on failure
       dispatch({
         type: 'SET_MESSAGES',

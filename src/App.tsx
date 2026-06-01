@@ -6,14 +6,18 @@ import { TopBar } from './components/TopBar';
 import { Sidebar } from './components/Sidebar';
 import { TopicBar } from './components/TopicBar';
 import { ChatPanel } from './components/ChatPanel';
+import { NotificationToasts } from './components/NotificationToasts';
 import { useTopics } from './hooks/useTopics';
 import { runCacheEviction } from './lib/cacheEviction';
+import { notifyFirestoreError } from './lib/notifications';
 
 function ChatLayout() {
   useTopics();
 
   useEffect(() => {
-    runCacheEviction().catch(console.error);
+    runCacheEviction().catch((err) => {
+      notifyFirestoreError('cache eviction', err);
+    });
   }, []);
 
   return (
@@ -51,5 +55,10 @@ function AuthGate() {
 }
 
 export default function App() {
-  return <AuthGate />;
+  return (
+    <>
+      <AuthGate />
+      <NotificationToasts />
+    </>
+  );
 }

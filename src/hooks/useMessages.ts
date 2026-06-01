@@ -14,7 +14,7 @@ import { db } from '../firebase';
 import { useChatContext } from '../contexts/ChatContext';
 import { useAuth } from '../contexts/AuthContext';
 import { markTopicVisited } from '../lib/cacheEviction';
-import { fireNotification } from '../lib/notifications';
+import { fireNotification, notifyFirestoreError } from '../lib/notifications';
 import { APP_CONFIG } from '../config';
 import type { Message } from '../types';
 
@@ -61,35 +61,41 @@ export function useMessages(topicId: string | null) {
       limit(APP_CONFIG.messagesPerPage)
     );
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      if (isInitialSnapshot.current) {
-        isInitialSnapshot.current = false;
-        // Initial load: reverse for chronological order
-        const docs = [...snapshot.docs].reverse();
-        oldestDocRef.current = docs[0] ?? null;
-        const messages = docs.map(docToMessage);
-        dispatch({ type: 'SET_MESSAGES', messages });
-      } else {
-        // Real-time updates: only handle new messages
-        snapshot.docChanges().forEach((change) => {
-          if (change.type === 'added') {
-            const message = docToMessage(change.doc);
-            dispatch({ type: 'APPEND_MESSAGE', message });
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        if (isInitialSnapshot.current) {
+          isInitialSnapshot.current = false;
+          // Initial load: reverse for chronological order
+          const docs = [...snapshot.docs].reverse();
+          oldestDocRef.current = docs[0] ?? null;
+          const messages = docs.map(docToMessage);
+          dispatch({ type: 'SET_MESSAGES', messages });
+        } else {
+          // Real-time updates: only handle new messages
+          snapshot.docChanges().forEach((change) => {
+            if (change.type === 'added') {
+              const message = docToMessage(change.doc);
+              dispatch({ type: 'APPEND_MESSAGE', message });
 
-            // Notify if the message is from someone else and tab is not focused
-            if (message.sender !== user?.uid) {
-              const topic = topicsRef.current.find((t) => t.id === topicId);
-              const topicLabel = topic ? `#${topic.name}` : 'SwanTalk';
-              fireNotification(
-                `${message.senderName} · ${topicLabel}`,
-                message.content,
-                message.senderPhoto || undefined,
-              );
+              // Notify if the message is from someone else and tab is not focused
+              if (message.sender !== user?.uid) {
+                const topic = topicsRef.current.find((t) => t.id === topicId);
+                const topicLabel = topic ? `#${topic.name}` : 'SwanTalk';
+                fireNotification(
+                  `${message.senderName} · ${topicLabel}`,
+                  message.content,
+                  message.senderPhoto || undefined,
+                );
+              }
             }
-          }
-        });
+          });
+        }
+      },
+      (err) => {
+        notifyFirestoreError(`listen messages for ${topicId}`, err);
       }
-    });
+    );
 
     unsubscribeRef.current = unsubscribe;
     return () => {
@@ -109,13 +115,17 @@ export function useMessages(topicId: string | null) {
       limit(APP_CONFIG.messagesPerPage)
     );
 
-    const snapshot = await getDocs(q);
-    if (snapshot.empty) return;
+    try {
+      const snapshot = await getDocs(q);
+      if (snapshot.empty) return;
 
-    const docs = [...snapshot.docs].reverse();
-    oldestDocRef.current = docs[0];
-    const older = docs.map(docToMessage);
-    dispatch({ type: 'PREPEND_MESSAGES', messages: older });
+      const docs = [...snapshot.docs].reverse();
+      oldestDocRef.current = docs[0];
+      const older = docs.map(docToMessage);
+      dispatch({ type: 'PREPEND_MESSAGES', messages: older });
+    } catch (err) {
+      notifyFirestoreError(`load older messages for ${topicId}`, err);
+    }
   };
 
   const hasMore = state.messages.length >= APP_CONFIG.messagesPerPage;

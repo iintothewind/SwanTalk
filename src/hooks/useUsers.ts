@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { collection, getDocs } from 'firebase/firestore';
 import { db } from '../firebase';
+import { notifyFirestoreError } from '../lib/notifications';
 
 export interface RegisteredUser {
   uid: string;
@@ -15,15 +16,20 @@ let _inflight: Promise<RegisteredUser[]> | null = null;
 export function loadUsers(): Promise<RegisteredUser[]> {
   if (_cache) return Promise.resolve(_cache);
   if (!_inflight) {
-    _inflight = getDocs(collection(db, 'users')).then((snap) => {
-      _cache = snap.docs.map((d) => ({
-        uid: d.id,
-        displayName: (d.data().displayName as string) ?? 'Unknown',
-        email: d.data().email as string | undefined,
-      }));
-      _inflight = null;
-      return _cache;
-    });
+    _inflight = getDocs(collection(db, 'users'))
+      .then((snap) => {
+        _cache = snap.docs.map((d) => ({
+          uid: d.id,
+          displayName: (d.data().displayName as string) ?? 'Unknown',
+          email: d.data().email as string | undefined,
+        }));
+        _inflight = null;
+        return _cache;
+      })
+      .catch((err) => {
+        _inflight = null;
+        throw err;
+      });
   }
   return _inflight;
 }
@@ -33,7 +39,11 @@ export function useUsers(): RegisteredUser[] {
   const [users, setUsers] = useState<RegisteredUser[]>(_cache ?? []);
   useEffect(() => {
     if (_cache) { setUsers(_cache); return; }
-    loadUsers().then(setUsers);
+    loadUsers()
+      .then(setUsers)
+      .catch((err) => {
+        notifyFirestoreError('load users', err);
+      });
   }, []);
   return users;
 }

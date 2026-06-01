@@ -5,6 +5,7 @@ import { db } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useUsers, type RegisteredUser } from '../hooks/useUsers';
 import { APP_CONFIG } from '../config';
+import { notifyFirestoreError } from '../lib/notifications';
 import type { Topic } from '../types';
 
 const MAX_MEMBERS = 10;
@@ -86,7 +87,7 @@ export function ManageMembersPanel({
       });
       onClose();
     } catch (err) {
-      console.error('Failed to update topic', err);
+      notifyFirestoreError('update topic members', err);
       setError(t('topic.saveMembersError'));
     } finally {
       setSaving(false);

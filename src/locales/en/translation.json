@@ -55,6 +55,7 @@
     "send": "Send",
     "charCount": "{{current}} / {{max}}",
     "charLimitExceeded": "Message exceeds {{max}} character limit",
+    "sendError": "Failed to send message.",
     "loadMore": "Load earlier messages"
   },
   "typing": {

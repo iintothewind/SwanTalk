@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useChatContext } from '../contexts/ChatContext';
 import { loadUsers, type RegisteredUser } from '../hooks/useUsers';
 import { APP_CONFIG } from '../config';
+import { notifyFirestoreError } from '../lib/notifications';
 
 const VALID_PATTERN = /^[a-zA-Z0-9_]*$/;
 
@@ -33,12 +34,17 @@ export function NewTopicForm({ onDone }: NewTopicFormProps) {
     Promise.all([
       loadUsers(),
       getDoc(doc(db, 'topics', user.uid)),
-    ]).then(([allUsers, privateDoc]) => {
-      setOtherUsers(allUsers.filter((u) => u.uid !== user.uid));
-      setHasPrivateTopic(
-        privateDoc.exists() && privateDoc.data()?.access === 'private'
-      );
-    });
+    ])
+      .then(([allUsers, privateDoc]) => {
+        setOtherUsers(allUsers.filter((u) => u.uid !== user.uid));
+        setHasPrivateTopic(
+          privateDoc.exists() && privateDoc.data()?.access === 'private'
+        );
+      })
+      .catch((err) => {
+        notifyFirestoreError('load topic form data', err);
+        setError(t('topic.createError'));
+      });
   }, [user]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -99,7 +105,7 @@ export function NewTopicForm({ onDone }: NewTopicFormProps) {
       setName('');
       onDone?.();
     } catch (err) {
-      console.error('Failed to create topic', err);
+      notifyFirestoreError('create topic', err);
       setError(t('topic.createError'));
     } finally {
       setCreating(false);

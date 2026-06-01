@@ -19,7 +19,10 @@ import {
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { APP_CONFIG } from '../config';
-import { requestNotificationPermission } from '../lib/notifications';
+import {
+  notifyFirestoreError,
+  requestNotificationPermission,
+} from '../lib/notifications';
 import type { User } from '../types';
 
 const SESSION_KEY = 'swan-talk-login-time';
@@ -60,7 +63,9 @@ async function writeUserProfile(uid: string, displayName: string, photoURL: stri
     doc(db, 'users', uid),
     { displayName, photoURL, email: email ?? null, lastSeen: serverTimestamp() },
     { merge: true }
-  ).catch(console.error);
+  ).catch((err) => {
+    notifyFirestoreError('write user profile', err);
+  });
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {

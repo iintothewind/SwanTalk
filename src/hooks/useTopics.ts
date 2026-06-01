@@ -4,6 +4,7 @@ import { db } from '../firebase';
 import { useChatContext } from '../contexts/ChatContext';
 import { useAuth } from '../contexts/AuthContext';
 import { loadUsers } from './useUsers';
+import { notifyFirestoreError } from '../lib/notifications';
 import type { Topic } from '../types';
 
 function docToTopic(doc: { id: string; data: () => Record<string, unknown> }): Topic {
@@ -63,23 +64,44 @@ export function useTopics() {
     let unsubPublic: (() => void) | undefined;
     let unsubPrivate: (() => void) | undefined;
 
-    loadUsers().then((users) => {
-      users.forEach((u) => { if (u.email) emailMap.set(u.uid, u.email); });
+    let isActive = true;
 
-      unsubPublic = onSnapshot(publicQuery, (snap) => {
-        publicTopics.clear();
-        snap.docs.forEach((d) => publicTopics.set(d.id, docToTopic(d)));
-        merge();
-      });
+    loadUsers()
+      .then((users) => {
+        if (!isActive) return;
 
-      unsubPrivate = onSnapshot(privateQuery, (snap) => {
-        privateTopics.clear();
-        snap.docs.forEach((d) => privateTopics.set(d.id, docToTopic(d)));
-        merge();
+        users.forEach((u) => { if (u.email) emailMap.set(u.uid, u.email); });
+
+        unsubPublic = onSnapshot(
+          publicQuery,
+          (snap) => {
+            publicTopics.clear();
+            snap.docs.forEach((d) => publicTopics.set(d.id, docToTopic(d)));
+            merge();
+          },
+          (err) => {
+            notifyFirestoreError('listen public topics', err);
+          }
+        );
+
+        unsubPrivate = onSnapshot(
+          privateQuery,
+          (snap) => {
+            privateTopics.clear();
+            snap.docs.forEach((d) => privateTopics.set(d.id, docToTopic(d)));
+            merge();
+          },
+          (err) => {
+            notifyFirestoreError('listen private topics', err);
+          }
+        );
+      })
+      .catch((err) => {
+        notifyFirestoreError('load users before topics', err);
       });
-    });
 
     return () => {
+      isActive = false;
       unsubPublic?.();
       unsubPrivate?.();
     };
