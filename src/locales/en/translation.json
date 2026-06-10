@@ -56,7 +56,9 @@
     "charCount": "{{current}} / {{max}}",
     "charLimitExceeded": "Message exceeds {{max}} character limit",
     "sendError": "Failed to send message.",
-    "loadMore": "Load earlier messages"
+    "loadMore": "Load earlier messages",
+    "copyMessage": "Copy markdown",
+    "copied": "Copied"
   },
   "typing": {
     "one": "{{name}} is typing...",
