@@ -1,8 +1,8 @@
 # SwanTalk — Design Document
 
-**Version:** 1.2  
+**Version:** 1.3  
 **Date:** April 6, 2026  
-**Status:** Ready for Implementation
+**Status:** Implemented (v1); future features documented in §16
 
 ---
 
@@ -29,7 +29,7 @@ SwanTalk is a zero-cost, real-time instant messaging web application for up to 1
 - Message reactions or threading.
 - Push notifications.
 - User roles or admin panel.
-- Message search.
+- Message search (see [§16.1 Roadmap — Message text search](#161-message-text-search); v1 uses load-more + in-page find as workaround).
 
 ---
 
@@ -768,9 +768,94 @@ The app is well within Spark Plan limits for a 10-person group.
 | 8 | Cache eviction logic | Stale message cleanup on app start |
 | 9 | Responsive layout polish, dvh, scroll behavior, error states | Production-quality UX |
 
+**Future (post-v1):** See [§16 Roadmap — Future Features](#16-roadmap--future-features). Message text search is planned with two candidate approaches (local hydrate + filter vs Algolia); not scheduled in a phase until product need is confirmed.
+
 ---
 
-## 16. Open Questions / Future Considerations
+## 16. Roadmap — Future Features
+
+### 16.1 Message text search
+
+**Status:** Planned (post-v1). Listed under [Non-Goals (v1)](#12-non-goals-v1); not implemented yet.
+
+**Context:** Cloud Firestore has no native full-text search (`content` cannot be queried with substring or keyword matching on the server). Search is expected to be **low-frequency** for a ~10-user team; the feature should not add ongoing maintenance cost disproportionate to that usage.
+
+**Scope options (when implemented):**
+
+| Scope | Description |
+|---|---|
+| **Topic-scoped** | Search within the active topic only. Matches the primary use case (“find something someone said in this channel”). |
+| **Global** | Search across all topics the user can access. Higher read cost and UX complexity; defer unless clearly needed. |
+
+**Search target:** Raw Markdown stored in `message.content` (not rendered HTML). Users may expect plain-text feel; document that syntax markers (`**`, `` ` ``, etc.) remain in copied/matched text.
+
+---
+
+#### Option A — Local search (hydrate then filter)
+
+**Summary:** On first search in a topic, paginate through all messages with the existing `orderBy('time', 'desc')` + `startAfter` pattern until exhausted, cache results in memory and/or Firestore IndexedDB, then run client-side string matching (e.g. `includes`).
+
+**Pros:**
+
+- No new third-party services or Firebase Extensions.
+- Stays on Spark Plan; no Algolia account or sync pipeline.
+- Aligns with low-frequency use: pay Firestore read cost only when someone actually searches.
+- Single-topic full history is achievable once hydration completes.
+
+**Cons:**
+
+- First search in a topic can be slow (progress UI required); proportional to message count and Firestore reads (~50 reads per 50 messages).
+- Global search requires hydrating every accessible topic — expensive; not recommended unless message volume stays very small.
+- Only searches messages that have been fetched; hydration must finish (or cache must already hold prior loads) for complete topic history.
+- No relevance ranking, highlighting, or fuzzy match without extra client logic.
+
+**Suggested behavior:**
+
+1. User opens search UI in the active topic and enters a query (debounced).
+2. If topic not yet hydrated, show “Loading message history…” with optional progress; loop `getDocs` until empty.
+3. Mark topic as hydrated in session or persistent flag; subsequent searches filter locally.
+4. Append new messages from the existing `onSnapshot` listener to the search buffer.
+5. Results list: snippet, sender, time; tap result → switch/load context and scroll to message (jump-to-message not in v1 today).
+
+**When to choose:** Default recommendation for SwanTalk — sufficient for occasional lookup, minimal long-term complexity.
+
+---
+
+#### Option B — Search with Algolia
+
+**Summary:** Index each message as an Algolia record (e.g. via Firebase Extension “Search with Algolia” or Cloud Functions on message create). Frontend queries Algolia; results include `topicId` + `messageId` for navigation.
+
+**Pros:**
+
+- Fast search, pagination, highlighting, and cross-topic queries at scale.
+- Better UX if search becomes more than rare.
+
+**Cons:**
+
+- Additional dependency: Algolia app, API keys, index schema, sync reliability, and extension/Function maintenance.
+- Free **Build** tier: ~10K searches/month, 1M records, **10 KB max record size** — long Markdown may need truncation or a separate searchable excerpt field.
+- Inactive free/dev apps may be deleted after extended non-use; index must be rebuilt from Firestore (messages remain the source of truth).
+- **Grow** tier adds production-oriented free allowances but introduces pay-as-you-go beyond limits.
+- Security: index must enforce topic visibility (public vs `visibility` list) via filtered queries or secured API keys — same rules as Firestore, duplicated in index design.
+
+**When to choose:** Only if topic-scoped local search proves insufficient ( frequent cross-topic search, large history, or strong UX requirements).
+
+---
+
+#### Decision guidance (current)
+
+| Criterion | Prefer local (A) | Prefer Algolia (B) |
+|---|---|---|
+| Usage frequency | Rare / occasional | Regular, workflow-critical |
+| Scope | Single topic | Global across many topics |
+| Ops burden | Minimize third-party deps | Accept sync + account upkeep |
+| Team size & data volume | ~10 users, modest history | Much larger or search-heavy |
+
+**Interim workaround (no code):** Open topic → “Load earlier messages” → browser in-page find (Ctrl+F / Cmd+F).
+
+---
+
+## 17. Open Questions / Future Considerations
 
 - **Message editing/deletion:** Not in v1. When added, will require updating security rules to allow `update`/`delete` where `request.auth.uid == resource.data.sender`.
 - **Image upload:** Can be added via Firebase Storage with a paste/drag-drop flow. Store the download URL in the Markdown content.
