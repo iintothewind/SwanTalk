@@ -36,11 +36,17 @@ export function useMessages(topicId: string | null) {
   const { user } = useAuth();
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const oldestDocRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+  // Skip notifications until after the first server snapshot for this subscription
+  // (avoids spam when a stale cache is reconciled after a long absence).
   const isInitialSnapshot = useRef(true);
-  // Ref so the snapshot callback always sees the latest topics without needing
-  // to be recreated (adding state to the dep array would re-subscribe on every change).
+  const hasSyncedServer = useRef(false);
+  // Refs so the snapshot callback always sees latest values without re-subscribing.
   const topicsRef = useRef(state.topics);
   useEffect(() => { topicsRef.current = state.topics; }, [state.topics]);
+  const messagesRef = useRef(state.messages);
+  useEffect(() => { messagesRef.current = state.messages; }, [state.messages]);
+  const userIdRef = useRef(user?.uid);
+  useEffect(() => { userIdRef.current = user?.uid; }, [user?.uid]);
 
   useEffect(() => {
     if (!topicId) return;
@@ -52,11 +58,13 @@ export function useMessages(topicId: string | null) {
     }
 
     isInitialSnapshot.current = true;
+    hasSyncedServer.current = false;
+    oldestDocRef.current = null;
     markTopicVisited(topicId);
 
-    const messagesRef = collection(db, 'topics', topicId, 'messages');
+    const messagesColl = collection(db, 'topics', topicId, 'messages');
     const q = query(
-      messagesRef,
+      messagesColl,
       orderBy('time', 'desc'),
       limit(APP_CONFIG.messagesPerPage)
     );
@@ -64,33 +72,52 @@ export function useMessages(topicId: string | null) {
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        if (isInitialSnapshot.current) {
-          isInitialSnapshot.current = false;
-          // Initial load: reverse for chronological order
-          const docs = [...snapshot.docs].reverse();
+        const docs = [...snapshot.docs].reverse();
+        // Only seed / fill the load-more cursor from the live window. After the
+        // user paginates older, do not reset it on later live snapshots.
+        if (isInitialSnapshot.current || !oldestDocRef.current) {
           oldestDocRef.current = docs[0] ?? null;
-          const messages = docs.map(docToMessage);
-          dispatch({ type: 'SET_MESSAGES', messages });
-        } else {
-          // Real-time updates: only handle new messages
-          snapshot.docChanges().forEach((change) => {
-            if (change.type === 'added') {
-              const message = docToMessage(change.doc);
-              dispatch({ type: 'APPEND_MESSAGE', message });
+        }
+        const liveMessages = docs.map(docToMessage);
+        const liveIds = new Set(liveMessages.map((m) => m.id));
+        const oldestLiveMs = liveMessages[0]?.time?.toMillis() ?? 0;
 
-              // Notify if the message is from someone else and tab is not focused
-              if (message.sender !== user?.uid) {
-                const topic = topicsRef.current.find((t) => t.id === topicId);
-                const topicLabel = topic ? `#${topic.name}` : 'SwanTalk';
-                fireNotification(
-                  `${message.senderName} · ${topicLabel}`,
-                  message.content,
-                  message.senderPhoto || undefined,
-                );
-              }
-            }
+        // snapshot.docs is authoritative for the live query window. Keep:
+        // - load-more history older than that window
+        // - optimistic sends not yet present in the snapshot
+        const preserved = messagesRef.current.filter((m) => {
+          if (liveIds.has(m.id)) return false;
+          if (m.isOptimistic) return true;
+          return !!(oldestLiveMs && m.time && m.time.toMillis() < oldestLiveMs);
+        });
+        const older = preserved.filter((m) => !m.isOptimistic);
+        const optimistic = preserved.filter((m) => m.isOptimistic);
+
+        dispatch({
+          type: 'SET_MESSAGES',
+          messages: [...older, ...liveMessages, ...optimistic],
+        });
+
+        // Notifications only for live server adds after the first server sync
+        if (!isInitialSnapshot.current && hasSyncedServer.current && !snapshot.metadata.fromCache) {
+          snapshot.docChanges().forEach((change) => {
+            if (change.type !== 'added' || change.doc.metadata.hasPendingWrites) return;
+            const message = docToMessage(change.doc);
+            if (message.sender === userIdRef.current) return;
+            const topic = topicsRef.current.find((t) => t.id === topicId);
+            const topicLabel = topic ? `#${topic.name}` : 'SwanTalk';
+            fireNotification(
+              `${message.senderName} · ${topicLabel}`,
+              message.content,
+              message.senderPhoto || undefined,
+            );
           });
         }
+
+        if (!snapshot.metadata.fromCache) {
+          hasSyncedServer.current = true;
+        }
+        isInitialSnapshot.current = false;
       },
       (err) => {
         notifyFirestoreError(`listen messages for ${topicId}`, err);
@@ -107,9 +134,9 @@ export function useMessages(topicId: string | null) {
   const loadMore = async () => {
     if (!topicId || !oldestDocRef.current) return;
 
-    const messagesRef = collection(db, 'topics', topicId, 'messages');
+    const messagesColl = collection(db, 'topics', topicId, 'messages');
     const q = query(
-      messagesRef,
+      messagesColl,
       orderBy('time', 'desc'),
       startAfter(oldestDocRef.current),
       limit(APP_CONFIG.messagesPerPage)
