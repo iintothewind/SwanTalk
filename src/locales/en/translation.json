@@ -58,7 +58,26 @@
     "sendError": "Failed to send message.",
     "loadMore": "Load earlier messages",
     "copyMessage": "Copy markdown",
-    "copied": "Copied"
+    "copied": "Copied",
+    "voice": {
+      "start": "Voice input",
+      "stop": "Stop recording",
+      "cancel": "Cancel",
+      "language": "Voice",
+      "auto": "Auto",
+      "zh": "中文",
+      "en": "English",
+      "downloading": "Downloading speech model {{percent}}% (first time only)",
+      "loading": "Loading speech model…",
+      "listening": "Listening… {{lang}}",
+      "listeningDetected": "Listening… {{lang}} (detected)",
+      "finishing": "Finishing…",
+      "limitReached": "Reached the {{max}} character limit; recording stopped",
+      "micDenied": "Microphone access was denied. Allow it in the browser's site settings.",
+      "micUnavailable": "Could not open the microphone.",
+      "loadError": "Could not load the speech model. Check your connection and try again.",
+      "engineError": "Speech recognition failed."
+    }
   },
   "typing": {
     "one": "{{name}} is typing...",

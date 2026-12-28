@@ -28,6 +28,23 @@ export const APP_CONFIG = {
   // --- Session ---
   sessionDurationDays: 7,        // Auto sign-out after this many days of inactivity
 
+  // --- Voice input (tinyasr, on-device speech recognition in the composer) ---
+  // Transcribed text is capped by maxMessageLength above, like typed text.
+  asr: {
+    // Public base URL of the model files; they live at <modelBaseUrl>/<version>/<file>.gz.
+    // Empty / unset hides the microphone button.
+    modelBaseUrl: ((import.meta.env.VITE_ASR_MODEL_BASE_URL as string | undefined) ?? '').replace(/\/+$/, ''),
+    version: '39021c5',          // tinyasr commit the wasm (public/tinyasr) and the models come from
+    maxRecordingSec: 300,        // Safety stop for a forgotten microphone
+    vadFile: 'silero_vad.onnx',
+    lidFile: 'tinylid.bin',      // Spoken language identification (auto mode only)
+    lidMinConfidence: 0.7,       // Auto mode switches / confirms a language at this probability
+    models: {
+      zh: { file: 'zh.tzf', code: 'zh-Hans' },
+      en: { file: 'en-ru-uk.tzf', code: 'en' },
+    },
+  },
+
   // --- Firebase ---
   firestorePersistence: true,    // Enable IndexedDB persistence (set false for debugging)
 } as const;

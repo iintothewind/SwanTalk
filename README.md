@@ -24,6 +24,7 @@ Built entirely on the Firebase Spark (free) plan — zero hosting cost.
 - **Jump navigation** — floating buttons to jump instantly to the top or bottom of the message feed, with image-aware re-anchoring
 - **Responsive layout** — two-column sidebar on desktop; horizontal topic pill bar on mobile
 - **i18n** — English and Chinese, switchable in the top bar; preference persisted to `localStorage`
+- **Voice input** — a microphone button in the composer transcribes speech into the message box as you talk, entirely on-device ([tinyasr](https://github.com/dkaraush/tinyasr) in WebAssembly; no audio leaves the browser). Chinese and English, auto-detected or picked by hand; capped by the same `maxMessageLength` as typed text
 - **Client-side cache eviction** — messages older than 7 days are pruned from IndexedDB on startup
 
 ---
@@ -40,6 +41,7 @@ Built entirely on the Firebase Spark (free) plan — zero hosting cost.
 | Markdown | `react-markdown` + `remark-gfm` + `rehype-highlight` |
 | State | React Context + `useReducer` |
 | i18n | `react-i18next` + `i18next-browser-languagedetector` |
+| Speech recognition | [tinyasr](https://github.com/dkaraush/tinyasr) (WebAssembly, on-device) |
 | Hosting | Firebase Hosting |
 
 ---
@@ -233,3 +235,32 @@ All tunable constants live in [`src/config.ts`](src/config.ts). Edit this file t
 | `npm run preview` | Serve the production bundle locally |
 | `npm run lint` | Run ESLint |
 | `npm run deploy` | Build and deploy to Firebase Hosting |
+
+---
+
+## Voice Input (tinyasr)
+
+Speech recognition runs in a Web Worker with the single-threaded tinyasr WebAssembly build, so it needs no backend and no cross-origin isolation headers.
+
+| Piece | Where it lives |
+|---|---|
+| `tinyasr.wasm`, `tinyasr-relaxed.wasm`, `resampler.worklet.js` | `public/tinyasr/` — deployed with the app |
+| `zh.tzf.gz`, `en-ru-uk.tzf.gz`, `silero_vad.onnx.gz`, `tinylid.bin.gz` | Any public static host, at `<VITE_ASR_MODEL_BASE_URL>/<version>/` |
+
+- Set `VITE_ASR_MODEL_BASE_URL` in `.env.local` (see `.env.local.example`). Leaving it unset hides the microphone button.
+- `<version>` is `APP_CONFIG.asr.version` in `src/config.ts`: the tinyasr commit both the wasm files and the models were taken from. Upgrade them together.
+- Upload the model files as they are in the tinyasr repository (`models/*.gz`), **without** a `Content-Encoding` header — the app unpacks them itself. The host must allow cross-origin `GET` (CORS) from the app's origin.
+- Models are downloaded on first use (about 40 MB for one language) and kept in the browser's Cache Storage.
+- The microphone needs a secure context: HTTPS, or `http://localhost` during development.
+
+---
+
+## License
+
+SwanTalk is licensed under the [GNU General Public License v3.0 or later](LICENSE).
+
+Third-party components used for voice input:
+
+- [tinyasr](https://github.com/dkaraush/tinyasr) — speech recognition library and models, GPL-3.0-or-later. The files in `public/tinyasr/*.wasm` are unmodified builds from that repository; its source is available there.
+- [Silero VAD](https://github.com/snakers4/silero-vad) — voice activity detection, MIT.
+- tinyasr's models were trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, CC BY 3.0).

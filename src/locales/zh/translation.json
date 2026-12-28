@@ -58,7 +58,26 @@
     "sendError": "发送消息失败。",
     "loadMore": "加载更早的消息",
     "copyMessage": "复制 Markdown",
-    "copied": "已复制"
+    "copied": "已复制",
+    "voice": {
+      "start": "语音输入",
+      "stop": "停止录音",
+      "cancel": "取消",
+      "language": "语音",
+      "auto": "自动",
+      "zh": "中文",
+      "en": "English",
+      "downloading": "正在下载语音模型 {{percent}}%（仅首次）",
+      "loading": "正在加载语音模型…",
+      "listening": "正在聆听… {{lang}}",
+      "listeningDetected": "正在聆听… {{lang}}（自动识别）",
+      "finishing": "正在收尾…",
+      "limitReached": "已达到 {{max}} 字符上限，录音已停止",
+      "micDenied": "麦克风权限被拒绝，请在浏览器的网站设置中允许。",
+      "micUnavailable": "无法打开麦克风。",
+      "loadError": "语音模型加载失败，请检查网络后重试。",
+      "engineError": "语音识别出错。"
+    }
   },
   "typing": {
     "one": "{{name}} 正在输入...",
