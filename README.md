@@ -248,6 +248,7 @@ Speech recognition runs in a Web Worker with the single-threaded tinyasr WebAsse
 | `zh.tzf.gz`, `en-ru-uk.tzf.gz`, `silero_vad.onnx.gz`, `tinylid.bin.gz` | Any public static host, at `<VITE_ASR_MODEL_BASE_URL>/<version>/` |
 
 - Set `VITE_ASR_MODEL_BASE_URL` in `.env.local` (see `.env.local.example`). Leaving it unset hides the microphone button.
+- If a model file cannot be downloaded from that host (unreachable, missing file, CORS error), the app falls back to the official tinyasr repository on GitHub, pinned to the same commit (`APP_CONFIG.asr.officialModelBaseUrl`).
 - `<version>` is `APP_CONFIG.asr.version` in `src/config.ts`: the tinyasr commit both the wasm files and the models were taken from. Upgrade them together.
 - Upload the model files as they are in the tinyasr repository (`models/*.gz`), **without** a `Content-Encoding` header — the app unpacks them itself. The host must allow cross-origin `GET` (CORS) from the app's origin.
 - Models are downloaded on first use (about 40 MB for one language) and kept in the browser's Cache Storage.

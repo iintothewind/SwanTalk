@@ -53,23 +53,41 @@ async function download(url: string, name: string, onProgress?: ByteProgress): P
   return new Blob(parts, { type: 'application/gzip' });
 }
 
+/** Where a model asset can be downloaded from, in order: the configured host, then the official repository. */
+function assetUrls(name: string): string[] {
+  const { modelBaseUrl, officialModelBaseUrl, version } = APP_CONFIG.asr;
+  return [`${modelBaseUrl}/${version}/${name}.gz`, `${officialModelBaseUrl}/${version}/models/${name}.gz`];
+}
+
 /**
- * A model asset (stored gzip-compressed as `<base>/<version>/<name>.gz`), unpacked.
- * Downloaded once per device: later calls are served from Cache Storage.
+ * A model asset (stored gzip-compressed), unpacked.
+ * Downloaded once per device: later calls are served from Cache Storage. If the configured host
+ * cannot deliver the file, it is downloaded from the official tinyasr repository instead.
  */
 export async function fetchAsset(name: string, onProgress?: ByteProgress): Promise<ArrayBuffer> {
-  const url = `${APP_CONFIG.asr.modelBaseUrl}/${APP_CONFIG.asr.version}/${name}.gz`;
+  const urls = assetUrls(name);
   void dropOldVersions();
   const cache = await openCache();
-  const hit = await cache?.match(url).catch(() => undefined);
-  if (hit) return gunzip(await hit.arrayBuffer());
-
-  const blob = await download(url, name, onProgress);
-  if (cache) {
-    // Not awaited: a full disk must not fail the recognition that is about to start.
-    cache.put(url, new Response(blob, { headers: { 'Content-Type': 'application/gzip' } })).catch(() => {});
+  for (const url of urls) {
+    const hit = await cache?.match(url).catch(() => undefined);
+    if (hit) return gunzip(await hit.arrayBuffer());
   }
-  return gunzip(await blob.arrayBuffer());
+
+  let lastError: unknown;
+  for (const url of urls) {
+    try {
+      const blob = await download(url, name, onProgress);
+      if (cache) {
+        // Not awaited: a full disk must not fail the recognition that is about to start.
+        cache.put(url, new Response(blob, { headers: { 'Content-Type': 'application/gzip' } })).catch(() => {});
+      }
+      return await gunzip(await blob.arrayBuffer());
+    } catch (err) {
+      lastError = err;
+      console.warn(`[asr] could not get ${name} from ${new URL(url).host}`, err);
+    }
+  }
+  throw lastError;
 }
 
 /** The recognizer itself (deployed with the app): relaxed-SIMD build where the browser has it. */

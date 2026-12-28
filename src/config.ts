@@ -31,9 +31,12 @@ export const APP_CONFIG = {
   // --- Voice input (tinyasr, on-device speech recognition in the composer) ---
   // Transcribed text is capped by maxMessageLength above, like typed text.
   asr: {
-    // Public base URL of the model files; they live at <modelBaseUrl>/<version>/<file>.gz.
+    // Where the model files are served from (VITE_ASR_MODEL_BASE_URL): <modelBaseUrl>/<version>/<file>.gz.
     // Empty / unset hides the microphone button.
-    modelBaseUrl: ((import.meta.env.VITE_ASR_MODEL_BASE_URL as string | undefined) ?? '').replace(/\/+$/, ''),
+    modelBaseUrl: ((import.meta.env.VITE_ASR_MODEL_BASE_URL as string | undefined) ?? '').trim().replace(/\/+$/, ''),
+    // Fallback when a file cannot be downloaded from modelBaseUrl: the official tinyasr repository,
+    // pinned to the same commit: <officialModelBaseUrl>/<version>/models/<file>.gz.
+    officialModelBaseUrl: 'https://raw.githubusercontent.com/dkaraush/tinyasr',
     version: '39021c5',          // tinyasr commit the wasm (public/tinyasr) and the models come from
     maxRecordingSec: 300,        // Safety stop for a forgotten microphone
     vadFile: 'silero_vad.onnx',
