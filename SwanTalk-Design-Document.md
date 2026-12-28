@@ -429,6 +429,50 @@ When the topic list updates (e.g. a private topic is removed from the user's vis
 
 Both buttons re-apply the scroll target after each image's `load` event, so late-loading images cannot leave the panel partially scrolled.
 
+### 7.10 Voice Input
+
+A microphone button in the composer transcribes speech into the textarea while the user talks. Recognition is done on the device by [tinyasr](https://github.com/dkaraush/tinyasr) compiled to WebAssembly: there is no backend, and no audio leaves the browser.
+
+**Pipeline**
+
+```
+getUserMedia → AudioWorklet (resample to 16 kHz mono, 40 ms chunks)
+            → Web Worker (tinyasr session: streaming pass, VAD, end-of-turn)
+            → events (commit / partial) → text in the composer
+```
+
+**Modules**
+
+| File | Role |
+|---|---|
+| `public/tinyasr/*.wasm` | Unmodified single-threaded tinyasr builds (plain SIMD and relaxed SIMD) |
+| `public/tinyasr/resampler.worklet.js` | AudioWorklet resampler |
+| `src/lib/asr/asr.worker.ts` | Worker: owns the wasm instance, the loaded models and the running session |
+| `src/lib/asr/protocol.ts` | Message types between page and worker |
+| `src/lib/asr/engine.ts` | Page-side wrapper: lazy worker start, one-time model loading, request/response |
+| `src/lib/asr/modelStore.ts` | Model download with progress, gzip unpacking, Cache Storage |
+| `src/lib/asr/mic.ts` | Microphone capture |
+| `src/lib/asr/controller.ts` | One recording: state machine, language detection, transcript assembly |
+| `src/lib/asr/words.ts` | Joins recognized words into text (no spaces between CJK characters) |
+| `src/hooks/useVoiceInput.ts` | React binding; persists the language mode |
+| `src/components/VoiceButton.tsx` | The button: idle, download progress, listening |
+
+**Design decisions**
+
+- **Single-threaded wasm.** The multi-threaded build needs cross-origin isolation (COOP/COEP headers), which breaks the Google sign-in popup and cross-origin avatar images. One thread is already much faster than real time for chat-length speech.
+- **Lazy loading.** Nothing is downloaded until the microphone is first used. The worker and the loaded models then live as long as the page.
+- **Models.** `zh.tzf` (Chinese, keeps English words spoken inside it) and `en-ru-uk.tzf` (English), plus Silero VAD and, in auto mode, `tinylid` for spoken language identification. Each model is about 31–37 MB gzip-compressed and about 45 MB in memory.
+- **Model hosting.** Files are fetched from `<VITE_ASR_MODEL_BASE_URL>/<version>/<file>.gz` and stored compressed in Cache Storage (`tinyasr-<version>`), so each device downloads them once. If a file cannot be fetched from the configured host, it is fetched from the official tinyasr repository at the same commit (`APP_CONFIG.asr.officialModelBaseUrl`). With the variable unset, the feature is hidden.
+- **Version pinning.** `APP_CONFIG.asr.version` is the tinyasr commit that both the wasm files and the models come from. They share a file format and must be upgraded together; old caches are deleted when the version changes.
+- **Language modes.** Manual (中文 / English) uses that model directly. Auto starts in the last confirmed language (or the UI language), then checks the spoken language after about 2, 5 and 10 seconds of audio. A confident different answer loads the other model and replays the recording so far into it, replacing the text of the current recording.
+- **Text insertion.** The text before and after the caret is captured when recording starts; the transcript is written between them. The textarea is read-only while recording. Unconfirmed words are rewritten as recognition refines them.
+- **Length limit.** Dictated text obeys `APP_CONFIG.maxMessageLength`: when the limit is reached the transcript is cut there and recording stops. `asr.maxRecordingSec` is a separate safety stop for a forgotten microphone.
+- **Cancellation.** Sending the message, switching topic, or unmounting the composer cancels the recording and releases the microphone.
+
+**Requirements.** A secure context (HTTPS or `localhost`), `AudioWorklet`, `DecompressionStream`, and WebAssembly SIMD. Where any is missing, the button is not rendered.
+
+**Licensing.** tinyasr and its models are GPL-3.0-or-later, which is why SwanTalk is distributed under the same license.
+
 ---
 
 ## 8. Responsive Layout

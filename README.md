@@ -4,106 +4,48 @@
 
 # SwanTalk
 
-A real-time group chat web app for small teams (up to 10 users). Messages are organized into user-created Topics (channels), rendered as Markdown, and synced across all clients in under a second. The UI supports English and Chinese, switchable at runtime.
+A real-time group chat for small teams of up to 10 people. Conversations are organized into topics, messages are written in Markdown, and everything syncs across devices in under a second. The interface is available in English and Chinese.
 
-Built entirely on the Firebase Spark (free) plan — zero hosting cost.
-
----
-
-## Features
-
-- **Google Sign-In and email/password auth** — session auto-restored on revisit; expires after 7 days of inactivity
-- **Public and private topics** — public topics are visible to all users; private topics are visible only to members chosen by the owner; enforced server-side by Firestore Security Rules
-- **Private topic management** — owner can rename their private topic and add/remove members (up to 10) at any time via the Manage Members modal
-- **Real-time messaging** — Firestore `onSnapshot` delivers messages to all connected clients instantly
-- **Markdown rendering** — bold, italic, strikethrough, inline code, fenced code blocks with syntax highlighting, links, inline images, GFM tables, task lists, blockquotes
-- **Typing indicators** — shows who is currently typing, with debounce and stale-doc cleanup
-- **Unread badges** — numeric badge per topic for messages received while away
-- **Offline support** — Firestore IndexedDB persistence; the app loads and reads from cache with no network
-- **Email on hover** — hover over any sender name or your own name in the top bar to see the email address
-- **Jump navigation** — floating buttons to jump instantly to the top or bottom of the message feed, with image-aware re-anchoring
-- **Responsive layout** — two-column sidebar on desktop; horizontal topic pill bar on mobile
-- **i18n** — English and Chinese, switchable in the top bar; preference persisted to `localStorage`
-- **Voice input** — a microphone button in the composer transcribes speech into the message box as you talk, entirely on-device ([tinyasr](https://github.com/dkaraush/tinyasr) in WebAssembly; no audio leaves the browser). Chinese and English, auto-detected or picked by hand; capped by the same `maxMessageLength` as typed text
-- **Client-side cache eviction** — messages older than 7 days are pruned from IndexedDB on startup
+SwanTalk runs entirely on the Firebase free plan, so hosting it costs nothing.
 
 ---
 
-## Tech Stack
+## What you can do
 
-| Layer | Choice |
-|---|---|
-| Framework | React 19 + Vite |
-| Language | TypeScript |
-| Styling | Tailwind CSS v4 + `@tailwindcss/typography` |
-| Auth | Firebase Auth (Google Sign-In + email/password) |
-| Database | Cloud Firestore |
-| Markdown | `react-markdown` + `remark-gfm` + `rehype-highlight` |
-| State | React Context + `useReducer` |
-| i18n | `react-i18next` + `i18next-browser-languagedetector` |
-| Speech recognition | [tinyasr](https://github.com/dkaraush/tinyasr) (WebAssembly, on-device) |
-| Hosting | Firebase Hosting |
+- **Chat in topics** — create public topics everyone can see, or private topics for the members you pick (up to 10). The owner of a private topic can rename it and change its members at any time.
+- **Write in Markdown** — bold, italic, links, images, tables, task lists, quotes, and code blocks with syntax highlighting. Each message has a copy button for its Markdown source.
+- **Dictate instead of typing** — tap the microphone next to the message box and speak; the text appears as you talk. See [Voice input](#voice-input).
+- **See what's happening** — typing indicators show who is writing, and unread badges show which topics have new messages.
+- **Keep reading offline** — recent messages are cached on your device and load without a connection.
+- **Use it on any screen** — a sidebar layout on desktop, a compact topic bar on phones.
+- **Switch language** — English or Chinese, from the top bar. Your choice is remembered.
+
+Sign in with Google or with an email and password. You stay signed in for 7 days after your last visit.
 
 ---
 
-## Project Structure
+## Voice input
 
-```text
-src/
-├── main.tsx                    # Entry point
-├── App.tsx                     # Auth gate + chat layout
-├── config.ts                   # All tunable constants (limits, timeouts, locale)
-├── firebase.ts                 # Firebase init — Auth and Firestore exports
-├── i18n.ts                     # i18next setup
-│
-├── locales/
-│   ├── en/translation.json     # English strings
-│   └── zh/translation.json     # Chinese strings
-│
-├── contexts/
-│   ├── AuthContext.tsx          # Auth state, sign-in/sign-out, session expiry
-│   └── ChatContext.tsx          # Topics, messages, typing, unread — global reducer
-│
-├── hooks/
-│   ├── useTopics.ts            # Real-time topic list subscription
-│   ├── useMessages.ts          # Cache-first load + real-time sync + load-more
-│   ├── useTyping.ts            # Write/delete own typing doc; subscribe to others
-│   └── useUnread.ts            # Unread count tracking via localStorage timestamps
-│
-├── components/
-│   ├── SignInScreen.tsx         # Google + email/password sign-in page
-│   ├── TopBar.tsx              # App header, user name (hover = email), language toggle
-│   ├── Sidebar.tsx             # Desktop: topic list + new topic form
-│   ├── TopicBar.tsx            # Mobile: scrollable pills + gear for private topic owner
-│   ├── TopicItem.tsx           # Topic row; gear icon opens ManageMembersModal for owner
-│   ├── NewTopicForm.tsx        # Create public or private topic; member picker
-│   ├── ManageMembersModal.tsx  # Rename + manage visibility for own private topic
-│   ├── ChatPanel.tsx           # Message list + input container
-│   ├── MessageList.tsx         # Scrollable feed; jump-to-top / jump-to-bottom buttons
-│   ├── Message.tsx             # Single bubble — Markdown render, sender name hover = email
-│   ├── TypingIndicator.tsx     # "X is typing..." bar
-│   └── MessageInput.tsx        # Textarea + send button + character counter
-│
-├── lib/
-│   ├── markdown.tsx            # ReactMarkdown config and custom renderers
-│   ├── slug.ts                 # Topic name → Firestore document ID slug
-│   ├── time.ts                 # Message timestamp formatting
-│   └── cacheEviction.ts        # IndexedDB stale-message cleanup
-│
-└── types/
-    └── index.ts                # Shared TypeScript interfaces
-```
+1. Open a topic and tap the **microphone** button to the left of the message box.
+2. Allow microphone access when the browser asks.
+3. Speak. The text is written into the message box as you talk.
+4. Tap the button again to stop, edit the text if you like, and send it as usual.
+
+Good to know:
+
+- **It is private.** Speech is recognized on your own device. No audio is sent anywhere.
+- **The first use takes a moment.** A speech model of about 40 MB is downloaded once and then kept on your device.
+- **Languages.** Chinese and English. Leave the switch under the message box on **Auto** to have the language detected, or pick one yourself.
+- **Length.** Dictation stops automatically when the message reaches the character limit.
+- **Browser support.** Recent versions of Chrome, Edge, Firefox, and Safari (16.4 or later). The microphone button is hidden where voice input is not available.
 
 ---
 
-## Getting Started
+## Host your own
 
-### Prerequisites
+You need Node.js 18 or later and a Firebase project with **Authentication** (Google and Email/Password providers), **Cloud Firestore**, and **App Check** enabled.
 
-- Node.js 18+
-- A Firebase project with **Authentication** (Google provider + Email/Password), **Cloud Firestore**, and **App Check** enabled
-
-### 1. Clone and install
+### 1. Install
 
 ```bash
 git clone <repo-url>
@@ -111,148 +53,65 @@ cd SwanTalk
 npm install
 ```
 
-### 2. Configure Firebase
+### 2. Configure
 
-Create a `.env.local` file in the project root:
+Copy `.env.local.example` to `.env.local` and fill it in:
 
-```env
-VITE_FIREBASE_API_KEY=...
-VITE_FIREBASE_AUTH_DOMAIN=...
-VITE_FIREBASE_PROJECT_ID=...
-VITE_FIREBASE_STORAGE_BUCKET=...
-VITE_FIREBASE_MESSAGING_SENDER_ID=...
-VITE_FIREBASE_APP_ID=...
-VITE_FIREBASE_MEASUREMENT_ID=...
-VITE_FIREBASE_APPCHECK_RECAPTCHA_SITE_KEY=...
-# Optional: pin a registered local App Check debug token
-# VITE_FIREBASE_APPCHECK_DEBUG_TOKEN=...
+| Variable | Where to find it |
+|---|---|
+| `VITE_FIREBASE_*` | Firebase console → Project settings → Your apps → SDK setup and configuration |
+| `VITE_FIREBASE_APPCHECK_RECAPTCHA_SITE_KEY` | Google Cloud console → reCAPTCHA Enterprise |
+| `VITE_ASR_MODEL_BASE_URL` | Optional. The address the voice input models are served from — see below |
+
+**Voice input** is turned on by setting `VITE_ASR_MODEL_BASE_URL`. Leave it unset and the microphone button is hidden.
+
+To set it up, copy these four files from the [`models/`](https://github.com/dkaraush/tinyasr/tree/39021c5/models) folder of tinyasr to any public file host, into a folder named `39021c5`:
+
+```text
+zh.tzf.gz    en-ru-uk.tzf.gz    silero_vad.onnx.gz    tinylid.bin.gz
 ```
 
-Copy these values from **Firebase console → Project settings → Your apps → SDK setup and configuration**.
-Use the App Check reCAPTCHA Enterprise site key from **Google Cloud console → reCAPTCHA Enterprise**.
+Then point the variable at the parent of that folder. The host must allow cross-origin requests (CORS), and the files must be uploaded as they are, without a `Content-Encoding` header. If a file cannot be downloaded from your host, SwanTalk falls back to the official tinyasr repository.
 
-### 3. Deploy Firestore security rules
-
-The rules are stored in [`firestore.rules`](firestore.rules). Deploy them with:
-
-```bash
-firebase deploy --only firestore:rules
-```
-
-### 4. Run locally
+### 3. Run locally
 
 ```bash
 npm run dev
 ```
 
-### 5. Register an App Check debug token for local development
+On the first run, the browser console prints an App Check debug token. Register it under **Firebase console → App Check → Apps → Manage debug tokens**, or your local requests will be rejected. To reuse one token across machines, set `VITE_FIREBASE_APPCHECK_DEBUG_TOKEN` in `.env.local`. Keep debug tokens private.
 
-This app enables Firebase App Check debug mode only during Vite development (`import.meta.env.DEV`). Production builds continue to use the configured reCAPTCHA Enterprise site key.
-
-On the first local run, open the browser developer console and look for:
-
-```text
-AppCheck debug token: "..."
-```
-
-Copy that token, then register it in **Firebase console → App Check → Apps → Manage debug tokens**. After the token is registered, Firebase backend services will accept requests from your local browser while App Check enforcement is enabled.
-
-If you want to reuse a known local token across browser sessions or machines, set it in `.env.local`:
-
-```env
-VITE_FIREBASE_APPCHECK_DEBUG_TOKEN=<registered-debug-token>
-```
-
-Keep debug tokens private. Do not commit them to the repository.
-
-### 6. Deploy to Firebase Hosting
+### 4. Deploy
 
 ```bash
+npx firebase login
 npm run deploy
 ```
 
-This runs `tsc -b && vite build` then `firebase deploy`.
+This builds the app and publishes it, together with the security rules in [`firestore.rules`](firestore.rules), to your Firebase project.
 
 ---
 
-## Configuration
+## Settings
 
-All tunable constants live in [`src/config.ts`](src/config.ts). Edit this file to adjust limits without touching component code.
+Limits and defaults live in [`src/config.ts`](src/config.ts). The ones you are most likely to change:
 
-| Key | Default | Description |
+| Setting | Default | What it does |
 |---|---|---|
-| `maxMessageLength` | `2000` | Max characters per message (enforced client-side and in Firestore rules) |
-| `messagesPerPage` | `50` | Messages loaded per batch (initial load and load-more) |
-| `cacheExpirationDays` | `7` | Messages older than this are pruned from IndexedDB on startup |
-| `typingDebounceMs` | `3000` | Milliseconds after last keystroke before clearing the typing indicator |
-| `typingStalenessMs` | `5000` | Ignore typing docs older than this (stale cleanup) |
-| `sessionDurationDays` | `7` | Auto sign-out after this many days of inactivity |
-| `defaultLocale` | `'en'` | Initial language (`'en'` or `'zh'`) before user overrides |
-| `firestorePersistence` | `true` | Enable IndexedDB offline cache (set `false` for debugging) |
+| `maxMessageLength` | `3000` | Longest message, in characters. Applies to typing and to voice input |
+| `messagesPerPage` | `50` | Messages loaded at a time when opening a topic or scrolling back |
+| `cacheExpirationDays` | `7` | How long messages are kept on the device for offline reading |
+| `sessionDurationDays` | `7` | Days of inactivity before you are signed out |
+| `defaultLocale` | `'en'` | Language shown before the user picks one (`'en'` or `'zh'`) |
+| `topicMaxLength` | `20` | Longest topic name, in characters |
+
+The security rules in `firestore.rules` accept messages of up to 9000 characters. If you raise `maxMessageLength` beyond that, raise the limit there too.
 
 ---
 
-## Firestore Data Model
+## Learn more
 
-```text
-/users/{uid}
-    displayName : string        # Synced from auth profile on every login
-    email       : string | null # Synced from auth profile on every login
-    photoURL    : string        # Synced from auth profile on every login
-    lastSeen    : Timestamp
-
-/topics/{topicId}
-    name        : string
-    owner       : string        # UID of creator
-    createTime  : Timestamp
-    access      : "public" | "private"
-    status      : "active" | "archived"
-    visibility  : array<string> # UIDs who can read this topic (≤ 10)
-                                # public  → [owner] at create; all users see it via access query
-                                # private → owner + selected members
-
-/topics/{topicId}/messages/{messageId}
-    sender      : string        # UID
-    senderName  : string        # Denormalized — avoids per-message user lookup
-    senderPhoto : string        # Denormalized
-    senderEmail : string | null # Denormalized — shown on hover
-    content     : string        # Markdown body
-    time        : Timestamp     # Canonical sort field
-
-/topics/{topicId}/typing/{uid}
-    displayName : string
-    timestamp   : Timestamp     # Client cleans up docs older than 5 seconds
-```
-
----
-
-## Available Scripts
-
-| Script | Description |
-|---|---|
-| `npm run dev` | Start Vite dev server with HMR |
-| `npm run build` | Type-check and produce a production bundle in `dist/` |
-| `npm run preview` | Serve the production bundle locally |
-| `npm run lint` | Run ESLint |
-| `npm run deploy` | Build and deploy to Firebase Hosting |
-
----
-
-## Voice Input (tinyasr)
-
-Speech recognition runs in a Web Worker with the single-threaded tinyasr WebAssembly build, so it needs no backend and no cross-origin isolation headers.
-
-| Piece | Where it lives |
-|---|---|
-| `tinyasr.wasm`, `tinyasr-relaxed.wasm`, `resampler.worklet.js` | `public/tinyasr/` — deployed with the app |
-| `zh.tzf.gz`, `en-ru-uk.tzf.gz`, `silero_vad.onnx.gz`, `tinylid.bin.gz` | Any public static host, at `<VITE_ASR_MODEL_BASE_URL>/<version>/` |
-
-- Set `VITE_ASR_MODEL_BASE_URL` in `.env.local` (see `.env.local.example`). Leaving it unset hides the microphone button.
-- If a model file cannot be downloaded from that host (unreachable, missing file, CORS error), the app falls back to the official tinyasr repository on GitHub, pinned to the same commit (`APP_CONFIG.asr.officialModelBaseUrl`).
-- `<version>` is `APP_CONFIG.asr.version` in `src/config.ts`: the tinyasr commit both the wasm files and the models were taken from. Upgrade them together.
-- Upload the model files as they are in the tinyasr repository (`models/*.gz`), **without** a `Content-Encoding` header — the app unpacks them itself. The host must allow cross-origin `GET` (CORS) from the app's origin.
-- Models are downloaded on first use (about 40 MB for one language) and kept in the browser's Cache Storage.
-- The microphone needs a secure context: HTTPS, or `http://localhost` during development.
+The [design document](SwanTalk-Design-Document.md) covers how SwanTalk is built: the tech stack, data model, security rules, component structure, and how each feature works.
 
 ---
 
@@ -260,8 +119,8 @@ Speech recognition runs in a Web Worker with the single-threaded tinyasr WebAsse
 
 SwanTalk is licensed under the [GNU General Public License v3.0 or later](LICENSE).
 
-Third-party components used for voice input:
+Voice input is built on:
 
-- [tinyasr](https://github.com/dkaraush/tinyasr) — speech recognition library and models, GPL-3.0-or-later. The files in `public/tinyasr/*.wasm` are unmodified builds from that repository; its source is available there.
+- [tinyasr](https://github.com/dkaraush/tinyasr) — speech recognition library and models, GPL-3.0-or-later. The files in `public/tinyasr/*.wasm` are unmodified builds from that repository.
 - [Silero VAD](https://github.com/snakers4/silero-vad) — voice activity detection, MIT.
-- tinyasr's models were trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, CC BY 3.0).
+- [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) — the dataset tinyasr's models were mainly trained on (ESPnet, CC BY 3.0).
